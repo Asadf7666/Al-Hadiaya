@@ -1,4 +1,4 @@
-"""Temporary single-business web review server. TLS terminates at Caddy on localhost."""
+"""Single-business web server for the hosted Al Hadiya app. TLS terminates at Caddy on localhost."""
 import argparse
 import hashlib
 import hmac
@@ -21,7 +21,7 @@ from staff_access import StaffAccess,password_hash
 class Online(StaffAccess):
     pass
 
-LOGIN='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Al Hadiya · Staff sign in</title><link rel="stylesheet" href="/style.css"><body style="display:grid;place-items:center;min-height:100vh;background:#f6f6ef"><main class="card" style="max-width:430px;padding:36px;margin:20px"><div class="eyebrow">AL HADIYA TRADERS</div><h1>Welcome back.</h1><p>Sign in to your business workspace.</p><form method="post" action="/login"><label for="login-username">Username</label><input id="login-username" autofocus name="username" autocomplete="username" required><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button class="btn gold" style="margin-top:24px;width:100%">Sign in</button></form><p style="color:#ac3333">{error}</p><small>Temporary review · use test data only.</small><p><a href="/">← Visit our website</a></p></main></body></html>'''
+LOGIN='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Al Hadiya · Staff sign in</title><link rel="stylesheet" href="/style.css"><body style="display:grid;place-items:center;min-height:100vh;background:#f6f6ef"><main class="card" style="max-width:430px;padding:36px;margin:20px"><div class="eyebrow">AL HADIYA TRADERS</div><h1>Welcome back.</h1><p>Sign in to your business workspace.</p><form method="post" action="/login"><label for="login-username">Username</label><input id="login-username" autofocus name="username" autocomplete="username" required><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button class="btn gold" style="margin-top:24px;width:100%">Sign in</button></form><p style="color:#ac3333">{error}</p><p><a href="/">← Visit our website</a></p></main></body></html>'''
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     @property
@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             file=Path(self.online.shop.backup(local_only=True)['paths'][0])
             return self.send(200,file.read_bytes(),'application/vnd.sqlite3')
         if path=='/app':
-            markup=(ROOT/'static/index.html').read_text(encoding='utf-8').replace('Offline billing ready','Online review').replace('Your data stays on this PC','Shared test workspace').replace('↻ Sync transactions','Account & staff').replace('onclick="runSync()"','onclick="navTo(\'staff\')"').replace('Local SQLite storage','Temporary review server').replace('<script src="/counter.js"></script>','<script src="/cloud-ui.js"></script><script src="/counter.js"></script>')
+            markup=(ROOT/'static/index.html').read_text(encoding='utf-8').replace('Offline billing ready','Online').replace('Your data stays on this PC','Shared business workspace').replace('↻ Sync transactions','Account & staff').replace('onclick="runSync()"','onclick="navTo(\'staff\')"').replace('Local SQLite storage','Online server').replace('<script src="/counter.js"></script>','<script src="/cloud-ui.js"></script><script src="/counter.js"></script>')
             return self.send(200,markup,'text/html; charset=utf-8')
         files={'/'+f.name:f for f in (ROOT/'static').glob('*.js') if f.name not in ('team.js','license.js')};files['/cloud-ui.js']=ROOT/'cloud/ui.js'
         if path in files:return self.send(200,files[path].read_bytes(),'text/javascript')
@@ -165,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
                 with self.online.shop.connect() as db:db.execute('UPDATE cloud_peers SET active=? WHERE device_id=?',(int(path.endswith('peer-enable')),data.get('device_id')))
                 return self.send(200,{'message':'Sync enabled again.' if path.endswith('peer-enable') else 'Sync disabled. Saved records remain on this node; enable sync to exchange them again.'})
             if path=='/api/location':
-                if user['role']!='owner':raise PermissionError('Only owners can switch review locations.')
+                if user['role']!='owner':raise PermissionError('Only owners can switch locations.')
                 if data.get('location') not in ('Warehouse','Outlet'):raise ValueError('Choose a valid location.')
                 with self.online.shop.connect() as db:db.execute('UPDATE web_users SET location=? WHERE id=?',(data['location'],user['id']))
                 return self.send(200,{'ok':True})
